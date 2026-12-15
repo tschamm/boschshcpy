@@ -671,6 +671,57 @@ class TestPublicApiMethods:
         with pytest.raises(SHCSessionError, match="Unexpected @type"):
             asyncio.run(api.get_device_service("hdm:ZigBee:abc", "TemperatureLevel"))
 
+    def test_get_climate_schedules_url_and_result(
+        self, cert_and_key_paths: tuple[str, str]
+    ) -> None:
+        api = _make_api(cert_and_key_paths)
+        payload = {
+            "activeScheduleId": "active-id",
+            "scheduleData": [
+                {
+                    "id": "active-id",
+                    "profiles": [
+                        {
+                            "day": "MONDAY",
+                            "switchPoints": [
+                                {
+                                    "startTimeMinutes": 360,
+                                    "value": {
+                                        "@type": "temperatureSwitchPointValue",
+                                        "temperature": 21.0,
+                                    },
+                                }
+                            ],
+                        }
+                    ],
+                }
+            ],
+        }
+        api._session.get = MagicMock(return_value=_make_mock_response(body=payload))
+
+        result = asyncio.run(
+            api.get_climate_schedules("roomClimateControl_hz_4")
+        )
+
+        called_url = api._session.get.call_args[0][0]
+        assert called_url == (
+            "https://192.0.2.1:8444/smarthome/climate/schedule/"
+            "roomClimateControl_hz_4/heating"
+        )
+        assert result == payload
+
+    def test_get_climate_schedules_rejects_unknown_type(
+        self, cert_and_key_paths: tuple[str, str]
+    ) -> None:
+        api = _make_api(cert_and_key_paths)
+
+        with pytest.raises(ValueError, match="schedule_type"):
+            asyncio.run(
+                api.get_climate_schedules("roomClimateControl_hz_4", "holiday")
+            )
+
+        assert api._session.get.call_count == 0
+
     def test_get_domain_intrusion_detection_url(self, cert_and_key_paths: tuple[str, str]) -> None:
         api = _make_api(cert_and_key_paths)
         resp = _make_mock_response(body={"@type": "systemState", "systemAvailability": "AVAILABLE"})

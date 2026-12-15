@@ -557,6 +557,25 @@ class SHCAPIAsync:
         )
         return await self._post_api_or_fail(api_url, body=data)
 
+    async def get_climate_schedules(
+        self, room_id: str, schedule_type: str = "heating"
+    ) -> Any:
+        """Return the available climate schedules for a room.
+
+        The SHC's local endpoint returns the active schedule ID and the
+        weekly schedule profiles, including switch-point minutes and values.
+        This endpoint is not currently listed in Bosch's public OpenAPI spec,
+        but was confirmed against a live SHC; Bosch Smart Home Community
+        thread 107017 describes the same endpoint and response structure.
+        """
+        if schedule_type not in ("heating", "cooling"):
+            raise ValueError("schedule_type must be 'heating' or 'cooling'")
+        api_url = (
+            f"{self._api_root}/climate/schedule/"
+            f"{urllib.parse.quote(room_id, safe='')}/{schedule_type}"
+        )
+        return await self._get_api_result_or_fail(api_url)
+
     async def get_domain_intrusion_detection(self) -> Any:
         api_url = f"{self._api_root}/intrusion/states/system"
         return await self._get_api_result_or_fail(api_url, expected_type="systemState")

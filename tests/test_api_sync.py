@@ -766,6 +766,54 @@ class TestGetEndpoints:
         with pytest.raises(SHCSessionError):
             api.get_device_service("hdm:ZigBee:abc", "TemperatureLevel")
 
+    # get_climate_schedules -----------------------------------------------------
+    def test_get_climate_schedules_url_and_result(self):
+        payload = {
+            "activeScheduleId": "active-id",
+            "scheduleData": [
+                {
+                    "id": "active-id",
+                    "profiles": [
+                        {
+                            "day": "MONDAY",
+                            "switchPoints": [
+                                {
+                                    "startTimeMinutes": 360,
+                                    "value": {
+                                        "@type": "temperatureSwitchPointValue",
+                                        "temperature": 21.0,
+                                    },
+                                }
+                            ],
+                        }
+                    ],
+                }
+            ],
+        }
+        api = self._api_with_get(payload)
+
+        result = api.get_climate_schedules("roomClimateControl_hz_4")
+
+        url = api._requests_session.get.call_args[0][0]
+        assert url == f"{_API_ROOT}/climate/schedule/roomClimateControl_hz_4/heating"
+        assert result == payload
+
+    def test_get_climate_schedules_supports_cooling(self):
+        api = self._api_with_get({"activeScheduleId": "cooling", "scheduleData": []})
+
+        api.get_climate_schedules("roomClimateControl_hz_4", "cooling")
+
+        url = api._requests_session.get.call_args[0][0]
+        assert url == f"{_API_ROOT}/climate/schedule/roomClimateControl_hz_4/cooling"
+
+    def test_get_climate_schedules_rejects_unknown_schedule_type(self):
+        api = _make_api()
+
+        with pytest.raises(ValueError, match="schedule_type"):
+            api.get_climate_schedules("roomClimateControl_hz_4", "holiday")
+
+        api._requests_session.get.assert_not_called()
+
     # get_rooms -----------------------------------------------------------------
     def test_get_rooms_url(self):
         api = self._api_with_get([{"@type": "room"}])
