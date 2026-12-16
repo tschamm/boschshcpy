@@ -699,9 +699,7 @@ class TestPublicApiMethods:
         }
         api._session.get = MagicMock(return_value=_make_mock_response(body=payload))
 
-        result = asyncio.run(
-            api.get_climate_schedules("roomClimateControl_hz_4")
-        )
+        result = asyncio.run(api.get_climate_schedules("roomClimateControl_hz_4"))
 
         called_url = api._session.get.call_args[0][0]
         assert called_url == (
@@ -716,11 +714,20 @@ class TestPublicApiMethods:
         api = _make_api(cert_and_key_paths)
 
         with pytest.raises(ValueError, match="schedule_type"):
-            asyncio.run(
-                api.get_climate_schedules("roomClimateControl_hz_4", "holiday")
-            )
+            asyncio.run(api.get_climate_schedules("roomClimateControl_hz_4", "holiday"))
 
         assert api._session.get.call_count == 0
+
+    def test_get_climate_schedules_invalid_json_raises_session_error(
+        self, cert_and_key_paths: tuple[str, str]
+    ) -> None:
+        api = _make_api(cert_and_key_paths)
+        resp = _make_mock_response(body=None)
+        resp.read = AsyncMock(return_value=b"not-json")
+        api._session.get = MagicMock(return_value=resp)
+
+        with pytest.raises(SHCSessionError, match="Invalid JSON"):
+            asyncio.run(api.get_climate_schedules("roomClimateControl_hz_4"))
 
     def test_get_domain_intrusion_detection_url(self, cert_and_key_paths: tuple[str, str]) -> None:
         api = _make_api(cert_and_key_paths)

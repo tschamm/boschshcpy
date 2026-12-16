@@ -431,9 +431,12 @@ class SHCAPI:
         return self._post_api_or_fail(api_url, body=data)
 
     def get_climate_schedules(
-        self, room_id: str, schedule_type: str = "heating"
+        self, device_id: str, schedule_type: str = "heating"
     ) -> Any:
-        """Return the available climate schedules for a room.
+        """Return the climate schedules of one RoomClimateControl.
+
+        ``device_id`` is the RoomClimateControl device ID (for example
+        ``roomClimateControl_hz_4``), not the room ID.
 
         The SHC's local endpoint returns the active schedule ID and the
         weekly schedule profiles, including switch-point minutes and values.
@@ -445,9 +448,14 @@ class SHCAPI:
             raise ValueError("schedule_type must be 'heating' or 'cooling'")
         api_url = (
             f"{self._api_root}/climate/schedule/"
-            f"{urllib.parse.quote(room_id, safe='')}/{schedule_type}"
+            f"{urllib.parse.quote(device_id, safe='')}/{schedule_type}"
         )
-        return self._get_api_result_or_fail(api_url)
+        try:
+            return self._get_api_result_or_fail(api_url)
+        except (json.JSONDecodeError, UnicodeDecodeError) as err:
+            raise SHCSessionError(
+                f"Invalid JSON in climate schedule response: {err}"
+            ) from err
 
     def get_domain_intrusion_detection(self) -> Any:
         api_url = f"{self._api_root}/intrusion/states/system"

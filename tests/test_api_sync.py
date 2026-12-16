@@ -814,6 +814,14 @@ class TestGetEndpoints:
 
         api._requests_session.get.assert_not_called()
 
+    def test_get_climate_schedules_invalid_json_raises_session_error(self):
+        api = self._api_with_get(None)
+        resp = api._requests_session.get.return_value
+        resp.content = b"not-json"
+
+        with pytest.raises(SHCSessionError, match="Invalid JSON"):
+            api.get_climate_schedules("roomClimateControl_hz_4")
+
     # get_rooms -----------------------------------------------------------------
     def test_get_rooms_url(self):
         api = self._api_with_get([{"@type": "room"}])
